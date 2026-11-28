@@ -25,7 +25,7 @@ function parse(text){
   if(/^\*?abon\s+yang\s+terpakai\*?$/i.test(line)){current=null;globalNotes.push("Abon yang terpakai:");continue;}
   const found=outletName(line);
   if(found){current={location:found,ori:0,beef:0,spicy:0,cheese:0,packagingByVariant:{},notes:[]};outlets.push(current);continue;}
-  if(/^total\s+\d+\s+loyang/i.test(line))continue;
+  const totalLine=line.match(/^total\s+\d+\s+loyang\b(.*)$/i);if(totalLine){if(current&&totalLine[1].trim())current.notes.push(totalLine[1].trim());continue;}
   const item=line.match(/^(\d+)\s+loyang\s+(ori|original|beef|spicy|cheese)\b(.*)$/i);
   if(item&&current){
    const qty=Number(item[1]),variant=VARIANTS[item[2].toLowerCase()];
