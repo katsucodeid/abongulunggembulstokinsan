@@ -343,6 +343,53 @@ async function submitOperation(type,payload,msgId){
  if(navigator.onLine&&token)syncQueue().catch(()=>{});
 }
 async function stockIn(){try{await submitOperation("stock-in",{item:$("inItem").value,packs:+$("packs").value,perPack:+$("perPack").value,extra:+$("extra").value,note:$("inNote").value},"inMsg");}catch(e){$("inMsg").textContent=e.message;}}
+
+let parsedTextTarget=null;
+function parseTargetText(){
+ const input=$("targetTextInput"),preview=$("targetTextPreview"),msg=$("targetTextMsg");
+ try{
+  if(!window.InsanTargetText?.parse)throw Error("Modul pembaca target belum dimuat. Muat ulang aplikasi.");
+  const parsed=window.InsanTargetText.parse(input.value);
+  parsedTextTarget=parsed;$("prodDate").value=parsed.date;
+  const rows=parsed.outlets.map(o=>{
+   const variants=["ori","beef","spicy","cheese"].filter(k=>o[k]>0).map(k=>{
+    const p=o.packagingByVariant[k];return plabel[k]+": "+o[k]+" loyang"+(p?" ("+p.box5+" Box isi 5, "+p.box3+" Box isi 3)":"");
+   });
+   return o.location+" — "+o.total+" loyang\n"+variants.join(" · ")+(o.note?"\nCatatan: "+o.note:"");
+  });
+  preview.textContent="Tanggal: "+parsed.date+"\nTotal seluruh outlet: "+parsed.total+" loyang\n\n"+rows.join("\n\n")+"\n\nPeriksa hasil pembacaan sebelum menekan Masukkan target.";
+  msg.textContent="Teks berhasil dibaca. Stok belum berubah; tekan Masukkan target untuk menyimpan.";
+  $("importParsedTargetButton").hidden=false;
+ }catch(e){parsedTextTarget=null;preview.textContent="";msg.textContent=e.message;$("importParsedTargetButton").hidden=true;}
+}
+async function importParsedTargetText(){
+ const parsed=parsedTextTarget,msg=$("targetTextMsg");if(!parsed){msg.textContent="Baca teks target terlebih dahulu.";return;}
+ if(editingTargetId){msg.textContent="Selesaikan atau batalkan mode edit target sebelum mengimpor teks.";return;}
+ const aggregate={box3:0,box5outer:0,box5inner:0,paper:0};
+ const payloads=parsed.outlets.map(o=>{
+  const packagingByVariant={};
+  for(const key of pvars){
+   const custom=o.packagingByVariant[key],qty=o[key]||0;
+   const box3=custom?.enabled?custom.box3:qty*2,box5=custom?.enabled?custom.box5:qty*2;
+   packagingByVariant[key]={enabled:!!custom?.enabled,box3,box5};
+   aggregate.box3+=box3;aggregate.box5outer+=box5;aggregate.box5inner+=box5;aggregate.paper+=box5;
+  }
+  return {date:parsed.date,location:o.location,ori:o.ori,beef:o.beef,spicy:o.spicy,cheese:o.cheese,packagingByVariant,requestNote:Object.entries(o.packagingByVariant).map(([k,p])=>k+" khusus: "+p.box5+" isi 5, "+p.box3+" isi 3").join("; "),note:o.note};
+ });
+ for(const [key,used] of Object.entries(aggregate)){
+  if(!Number.isSafeInteger(used)||used<0)throw Error("Jumlah kemasan terlalu besar.");
+  if(Number(state?.stock?.[key]||0)<used){msg.textContent="Stok "+(state.itemDefs?.[key]?.label||key)+" tidak cukup. Dibutuhkan "+used+" pcs, tersedia "+Number(state.stock?.[key]||0)+" pcs. Tidak ada target yang disimpan.";return;}
+ }
+ if(!confirm("Simpan "+payloads.length+" target outlet untuk "+parsed.date+"?\nTotal "+parsed.total+" loyang.\n\nStok kemasan akan dikurangi sesuai hasil pembacaan teks."))return;
+ try{
+  $("importParsedTargetButton").disabled=true;
+  for(const payload of payloads)await submitOperation("production",payload,"targetTextMsg");
+  msg.textContent="Berhasil memasukkan "+payloads.length+" target outlet ("+parsed.total+" loyang). Stok telah diperbarui.";
+  parsedTextTarget=null;$("importParsedTargetButton").hidden=true;$("targetTextInput").value="";$("targetTextPreview").textContent="";
+ }catch(e){msg.textContent="Impor terhenti: "+e.message+". Periksa riwayat karena target yang lebih dahulu berhasil mungkin sudah tersimpan.";}
+ finally{$("importParsedTargetButton").disabled=false;}
+}
+
 let editingTargetId=null;
 const pvars=["ori","beef","spicy","cheese"];
 const plabel={ori:"Ori",beef:"Beef",spicy:"Spicy",cheese:"Cheese"};
