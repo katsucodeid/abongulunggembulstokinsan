@@ -35,6 +35,7 @@ jobs:
           node --check backend/management.js
           node --check backend/stock-corrections.js
           node --check frontend/app.js
+          node --check frontend/target-text.js
       - name: Run backend tests
         working-directory: backend
         run: npm test
