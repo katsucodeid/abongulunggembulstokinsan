@@ -1,4 +1,4 @@
-name: Build APK Abon Gulung Gembul Wasmida V.0.0.0.3
+name: Build INSAN Stock Lite APK
 
 on:
   pull_request:
@@ -101,13 +101,13 @@ jobs:
           APK=android/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
-          cp "$APK" android/app/build/outputs/apk/debug/Abon-Gulung-Gembul-Wasmida-V.0.0.0.3.apk
-          ls -lh android/app/build/outputs/apk/debug/Abon-Gulung-Gembul-Wasmida-V.0.0.0.3.apk
+          cp "$APK" android/app/build/outputs/apk/debug/INSAN-Stock-Lite-1.0.0.apk
+          ls -lh android/app/build/outputs/apk/debug/INSAN-Stock-Lite-1.0.0.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Abon-Gulung-Gembul-Wasmida-V.0.0.0.3-APK
-          path: android/app/build/outputs/apk/debug/Abon-Gulung-Gembul-Wasmida-V.0.0.0.3.apk
+          name: INSAN-Stock-Lite-1.0.0-APK
+          path: android/app/build/outputs/apk/debug/INSAN-Stock-Lite-1.0.0.apk
           if-no-files-found: error
           retention-days: 30
