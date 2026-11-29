@@ -7,13 +7,12 @@ android {
     compileSdk 35
 
     defaultConfig {
-        // Keep this application ID isolated from the original app while preserving
-        // the identity of the existing separate installation and its local data.
-        applicationId 'id.katsucode.wasmida.abongulunggembul.v0003'
+        // Separate package ID so INSAN Stock Lite installs alongside the legacy app.
+        applicationId 'id.katsucode.insanstocklite'
         minSdk 23
         targetSdk 35
-        versionCode 3
-        versionName '0.0.0.3'
+        versionCode 100
+        versionName '1.0.0'
     }
 
     compileOptions {
