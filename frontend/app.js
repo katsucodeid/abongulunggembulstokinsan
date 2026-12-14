@@ -16,6 +16,12 @@ function applyTheme(theme){const light=theme==="light";const root=document.docum
 function themeInit(){let saved="dark";try{saved=localStorage.getItem("insan_theme")||"dark";}catch{}applyTheme(saved);}
 function toggleTheme(){applyTheme(document.documentElement.classList.contains("light")?"dark":"light");}
 async function api(path,opts={}){const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),opts.timeoutMs||8000);try{const r=await fetch(API+"/api"+path,{...opts,signal:opts.signal||controller.signal,headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{}),...(opts.headers||{})}});let d={};try{d=await r.json();}catch{}if(!r.ok){const e=new Error(d.error||"Permintaan gagal");e.status=r.status;throw e;}return d;}finally{clearTimeout(timeout);}}
+// Status koneksi diperbarui oleh pemeriksaan native Android tanpa mengubah data atau antrean transaksi.
+window.setNativeConnectionStatus=function(available){
+ window.insanServerConnected=!!available;
+ if(available){setStatus(state&&cachedUser?"Terhubung · server lokal aktif":"Server tersedia · silakan login","ok");}
+ else{setStatus(state&&cachedUser?"Offline · server Termux tidak merespons; data lokal tetap tersedia":"Server tidak terhubung · jalankan server Termux","low");}
+};
 function showLogin(){ $("login").classList.remove("hidden");$("app").classList.add("hidden");}
 function showApp(){ $("login").classList.add("hidden");$("app").classList.remove("hidden");}
 function currentRole(){return cachedUser?.role||state?.user?.role||"";}
