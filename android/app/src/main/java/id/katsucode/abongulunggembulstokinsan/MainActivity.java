@@ -516,6 +516,11 @@ public class MainActivity extends Activity {
             }
         });
         webView.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                boolean result = backendAvailable;
+                view.evaluateJavascript("if(window.setNativeConnectionStatus){window.setNativeConnectionStatus(" + result + ");}", null);
+            }
             @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 return assetLoader.shouldInterceptRequest(request.getUrl());
             }
