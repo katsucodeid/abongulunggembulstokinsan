@@ -61,6 +61,7 @@ import com.journeyapps.barcodescanner.CaptureActivity;
 
 public class MainActivity extends Activity {
     private static final String APP_URL = "http://127.0.0.1:8787/";
+    private static final String OFFLINE_APP_URL = "https://appassets.androidplatform.net/assets/www/index.html";
     private WebViewAssetLoader assetLoader;
     private static final int FILE_CHOOSER_REQUEST = 4102;
     private static final int MUSIC_PICKER_REQUEST = 4105;
@@ -69,6 +70,7 @@ public class MainActivity extends Activity {
     private WebView webView;
     private final ScheduledExecutorService healthScheduler = Executors.newSingleThreadScheduledExecutor();
     private volatile boolean backendAvailable = false;
+    private boolean loadedOfflineFallback = false;
     private final GembulBridge nativeBridge = new GembulBridge();
     private ValueCallback<Uri[]> filePathCallback;
     private final BroadcastReceiver musicReceiver = new BroadcastReceiver() {
@@ -528,8 +530,13 @@ public class MainActivity extends Activity {
                     android.webkit.WebResourceError error) {
                 super.onReceivedError(view, request, error);
                 if (request.isForMainFrame()) {
+                    if (!loadedOfflineFallback) {
+                        loadedOfflineFallback = true;
+                        view.loadUrl(OFFLINE_APP_URL);
+                        return;
+                    }
                     Toast.makeText(MainActivity.this,
-                        "Server belum berjalan. Buka Termux dan jalankan start-termux.sh.",
+                        "Server belum berjalan. Buka Termux dan jalankan start-termux.sh. Tampilan offline sedang digunakan.",
                         Toast.LENGTH_LONG).show();
                 }
             }
