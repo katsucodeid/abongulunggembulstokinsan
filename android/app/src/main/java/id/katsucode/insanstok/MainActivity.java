@@ -1,4 +1,4 @@
-package id.katsucode.abongulunggembulstokinsan;
+package id.katsucode.insanstok;
 
 import android.app.Activity;
 import android.graphics.Bitmap;
