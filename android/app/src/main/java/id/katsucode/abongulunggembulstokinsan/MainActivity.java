@@ -41,6 +41,9 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.HashMap;
 import java.util.Collections;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.zip.GZIPOutputStream;
 import java.util.zip.GZIPInputStream;
 import java.security.MessageDigest;
@@ -57,13 +60,15 @@ import com.google.zxing.integration.android.IntentResult;
 import com.journeyapps.barcodescanner.CaptureActivity;
 
 public class MainActivity extends Activity {
-    private static final String APP_URL = "https://appassets.androidplatform.net/assets/www/index.html";
+    private static final String APP_URL = "http://127.0.0.1:8787/";
     private WebViewAssetLoader assetLoader;
     private static final int FILE_CHOOSER_REQUEST = 4102;
     private static final int MUSIC_PICKER_REQUEST = 4105;
     private static final int QR_PICKER_REQUEST = 4106;
     private JSONArray latestQrImages = new JSONArray();
     private WebView webView;
+    private final ScheduledExecutorService healthScheduler = Executors.newSingleThreadScheduledExecutor();
+    private volatile boolean backendAvailable = false;
     private final GembulBridge nativeBridge = new GembulBridge();
     private ValueCallback<Uri[]> filePathCallback;
     private final BroadcastReceiver musicReceiver = new BroadcastReceiver() {
@@ -526,6 +531,37 @@ public class MainActivity extends Activity {
         });
         setContentView(webView);
         webView.loadUrl(APP_URL);
+        // Pemeriksaan ringan hanya membaca /api/health; tidak menyentuh stok maupun antrean.
+        healthScheduler.scheduleAtFixedRate(this::checkBackendHealth, 0, 2, TimeUnit.MINUTES);
+    }
+
+    private void checkBackendHealth() {
+        HttpURLConnection connection = null;
+        boolean available = false;
+        try {
+            connection = (HttpURLConnection) new URL("http://127.0.0.1:8787/api/health").openConnection();
+            connection.setRequestMethod("GET");
+            connection.setConnectTimeout(4000);
+            connection.setReadTimeout(4000);
+            available = connection.getResponseCode() == 200;
+        } catch (Exception ignored) {
+            available = false;
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+        backendAvailable = available;
+        final boolean result = available;
+        runOnUiThread(() -> {
+            if (webView != null) {
+                webView.evaluateJavascript("if(window.setNativeConnectionStatus){window.setNativeConnectionStatus(" + result + ");}", null);
+            }
+        });
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        // Periksa segera saat pengguna kembali ke aplikasi, tidak menunggu interval berikutnya.
+        healthScheduler.execute(this::checkBackendHealth);
     }
 
     private void addMusicUri(JSONArray output, Uri uri, int grantedFlags) {
@@ -642,6 +678,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        healthScheduler.shutdownNow();
         try { unregisterReceiver(musicReceiver); } catch (Exception ignored) { }
         if (filePathCallback != null) {
             filePathCallback.onReceiveValue(null);
