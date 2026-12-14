@@ -740,7 +740,7 @@ main{padding-top:0!important}
 </section></main><footer class="app-footer"><img class="footer-logo" src="/img/BackgroundEraser_20261016_074306739.png" alt="Logo Abon Gulung Gembul"><div class="footer-brand">ABON GULUNG GEMBUL</div><div class="footer-credit">© <span id="copyrightYear">2026</span> <strong>KatsuCode ID</strong> <span class="footer-x">×</span> <strong>Insan</strong></div><div class="footer-note">STOK KERTAS & PRODUKSI · Sistem operasional offline-first</div></footer><script>
 /* Native API bridge: bundled frontend calls the local INSAN backend without browser CORS. */
 (function(){
-  if(!window.InsanNative||typeof window.InsanNative.apiRequest!=="function")return;
+  if(location.hostname!=="appassets.androidplatform.net"||!window.InsanNative||typeof window.InsanNative.apiRequest!=="function")return;
   const nativeFetch=window.fetch.bind(window);
   window.fetch=async function(input,init){
     const url=typeof input==="string"?input:(input&&input.url)||"";
