@@ -328,7 +328,7 @@ function applyLocal(op){
   const variants=["ori","beef","spicy","cheese"];const totalTarget=variants.reduce((sum,key)=>sum+(Number(p[key])||0),0);if(!Number.isSafeInteger(totalTarget)||totalTarget<=0)throw Error("Jumlah target harus lebih dari nol.");if(!["Grand Wisata","Bektim","Harapan Indah"].includes(p.location))throw Error("Pilih outlet yang valid.");lines={ori:0,beef:0,spicy:0,cheese:0,total:0,packagingByVariant:{},requestNote:p.requestNote||""};
   changes.box3=0;changes.box5outer=0;changes.box5inner=0;changes.paper=0;
   for(const key of variants){
-   const qty=Number(p[key])||0,custom=p.packagingByVariant?.[key],box3=custom?.enabled?Number(custom.box3)||0:qty*2,box5=custom?.enabled?Number(custom.box5)||0:qty*2;
+   const qty=Number(p[key])||0,custom=p.packagingByVariant?.[key],normal=defaultPackaging(qty),box3=custom?.enabled?Number(custom.box3)||0:normal.box3,box5=custom?.enabled?Number(custom.box5)||0:normal.box5;if(!packagingIsBalanced(qty,box5,box3))throw Error("Kemasan "+key+" tidak sesuai dengan "+(qty*16)+" potong roti.");
    lines[key]=qty;lines.total+=qty;lines.packagingByVariant[key]={enabled:!!custom?.enabled,box3,box5};
    changes.box3-=box3;changes.box5outer-=box5;changes.box5inner-=box5;changes.paper-=box5;
   }
@@ -376,7 +376,7 @@ async function importParsedTargetText(){
   const packagingByVariant={};
   for(const key of pvars){
    const custom=o.packagingByVariant[key],qty=o[key]||0;
-   const box3=custom?.enabled?custom.box3:qty*2,box5=custom?.enabled?custom.box5:qty*2;
+   const normal=defaultPackaging(qty),box3=custom?.enabled?custom.box3:normal.box3,box5=custom?.enabled?custom.box5:normal.box5;if(!packagingIsBalanced(qty,box5,box3))throw Error("Kemasan "+plabel[key]+" tidak sesuai dengan "+(qty*16)+" potong roti.");
    packagingByVariant[key]={enabled:!!custom?.enabled,box3,box5};
    aggregate.box3+=box3;aggregate.box5outer+=box5;aggregate.box5inner+=box5;aggregate.paper+=box5;
   }
@@ -399,13 +399,15 @@ async function importParsedTargetText(){
 let editingTargetId=null;
 const pvars=["ori","beef","spicy","cheese"];
 const plabel={ori:"Ori",beef:"Beef",spicy:"Spicy",cheese:"Cheese"};
+function defaultPackaging(trays){const base=Math.max(0,Math.floor(Number(trays)||0))*2,exchanges=Math.floor(base/5);return {box5:base+exchanges*3,box3:base-exchanges*5};}
+function packagingIsBalanced(trays,box5,box3){return Number.isSafeInteger(trays)&&trays>=0&&Number.isSafeInteger(box5)&&box5>=0&&Number.isSafeInteger(box3)&&box3>=0&&box5*5+box3*3===trays*16;}
 function packData(){const o={};pvars.forEach(k=>{const n=plabel[k],on=$("packCustom"+n).checked;o[k]={enabled:on,box3:on?Number($("packBox3"+n).value):0,box5:on?Number($("packBox5"+n).value):0};});return o;}
-function productionPreview(){let total=0,b3=0,b5=0,details=[];pvars.forEach(k=>{const q=Math.max(0,Number($(k).value)||0),n=plabel[k],on=$("packCustom"+n).checked,x3=on?(Number($("packBox3"+n).value)||0):q*2,x5=on?(Number($("packBox5"+n).value)||0):q*2;total+=q;b3+=x3;b5+=x5;if(q)details.push(n+": "+q+" loyang ("+x5+" Box isi 5, "+x3+" Box isi 3)");});$("productionPreview").textContent=["Total target: "+total.toLocaleString("id-ID")+" loyang",...details,"Perkiraan pemakaian:","• Box isi 3: "+b3.toLocaleString("id-ID")+" pcs","• Box isi 5 luar (Slongsong): "+b5.toLocaleString("id-ID")+" pcs","• Box isi 5 dalam (Tatakan Polos): "+b5.toLocaleString("id-ID")+" pcs","• Kertas Minyak: "+b5.toLocaleString("id-ID")+" pcs"].join("\n");}
-pvars.forEach(k=>{const n=plabel[k];[k,"packBox3"+n,"packBox5"+n].forEach(id=>$(id).addEventListener("input",productionPreview));$("packCustom"+n).addEventListener("change",()=>{$("packFields"+n).classList.toggle("hidden",!$("packCustom"+n).checked);productionPreview();});});
+function productionPreview(){let total=0,b3=0,b5=0,details=[],warnings=[];pvars.forEach(k=>{const q=Math.max(0,Number($(k).value)||0),n=plabel[k],on=$("packCustom"+n).checked,normal=defaultPackaging(q),x3=on?(Number($("packBox3"+n).value)||0):normal.box3,x5=on?(Number($("packBox5"+n).value)||0):normal.box5;total+=q;b3+=x3;b5+=x5;if(q){details.push(n+": "+q+" loyang → "+x5+" box isi 5, "+x3+" box isi 3 ("+(q*16)+" potong)");if(!packagingIsBalanced(q,x5,x3))warnings.push(n+": jumlah kemasan harus tepat "+(q*16)+" potong roti.");}});$("productionPreview").textContent=["Total target: "+total.toLocaleString("id-ID")+" loyang · "+(total*16).toLocaleString("id-ID")+" potong roti",...details,"Perkiraan pemakaian stok:","• Box isi 3: "+b3.toLocaleString("id-ID")+" pcs","• Box isi 5 luar (Slongsong): "+b5.toLocaleString("id-ID")+" pcs","• Box isi 5 dalam (Tatakan Polos): "+b5.toLocaleString("id-ID")+" pcs","• Kertas Minyak: "+b5.toLocaleString("id-ID")+" pcs",...warnings].join("\n");$("prodSubmit").disabled=warnings.length>0||total<=0;}
+pvars.forEach(k=>{const n=plabel[k];[k,"packBox3"+n,"packBox5"+n].forEach(id=>$(id).addEventListener("input",productionPreview));$("packCustom"+n).addEventListener("change",()=>{const q=Math.max(0,Number($(k).value)||0),normal=defaultPackaging(q);if($("packCustom"+n).checked){$("packBox5"+n).value=normal.box5;$("packBox3"+n).value=normal.box3;}$("packFields"+n).classList.toggle("hidden",!$("packCustom"+n).checked);productionPreview();});});
 $("prodDate").addEventListener("change",()=>{renderDailyTargets();renderTargetSource();});
 function renderTargetSource(){const s=$("targetSource");if(!s||!state)return;const prev=s.value,rows=(state.history||[]).filter(x=>x.type==="production"&&x.date===$("prodDate").value);s.innerHTML='<option value="">Pilih target tanggal ini</option>';rows.forEach(x=>{const o=document.createElement("option");o.value=x.id;o.textContent=(x.location||"Outlet")+" · "+(x.lines?.total||0)+" loyang";s.appendChild(o);});if(rows.some(x=>x.id===prev))s.value=prev;}
 function loadTargetForRequest(){const id=$("targetSource").value,tx=(state?.history||[]).find(x=>x.id===id&&x.type==="production");if(!tx){$("editTargetMsg").textContent="Pilih target produksi.";return;}const l=tx.lines||{},packs=l.packagingByVariant||{};$("prodDate").value=tx.date||$("prodDate").value;$("location").value=tx.location||"";pvars.forEach(k=>{const n=plabel[k],p=packs[k];$(k).value=Number(l[k]||0);$("packCustom"+n).checked=!!p?.enabled;$("packFields"+n).classList.toggle("hidden",!p?.enabled);$("packBox3"+n).value=Number(p?.box3||0);$("packBox5"+n).value=Number(p?.box5||0);});$("requestNote").value=l.requestNote||"";$("prodNote").value=tx.note||"";editingTargetId=tx.id;$("prodSubmit").textContent="Simpan perubahan target";$("editTargetMsg").textContent="Edit target "+tx.location+". Kemasan dapat diatur per varian.";productionPreview();renderDailyTargets();}
-async function production(){try{const vals=pvars.map(k=>Number($(k).value));if(vals.some(v=>!Number.isSafeInteger(v)||v<0)||vals.reduce((a,b)=>a+b,0)<=0)throw Error("Isi setidaknya satu jumlah loyang yang valid.");if(!$("location").value)throw Error("Pilih outlet terlebih dahulu.");const packagingByVariant=packData();for(const k of pvars){const p=packagingByVariant[k];if(p.enabled&&(!Number.isSafeInteger(p.box3)||p.box3<0||!Number.isSafeInteger(p.box5)||p.box5<0))throw Error("Jumlah kemasan "+plabel[k]+" tidak valid.");}const payload={date:$("prodDate").value,location:$("location").value,ori:vals[0],beef:vals[1],spicy:vals[2],cheese:vals[3],packagingByVariant,requestNote:$("requestNote").value.trim(),note:$("prodNote").value};if(editingTargetId){if(!navigator.onLine)throw Error("Edit target lama membutuhkan koneksi internet.");const d=await api("/transactions/"+encodeURIComponent(editingTargetId),{method:"PUT",body:JSON.stringify(payload)});state=d.state;await kvSet("state",state);$("prodMsg").textContent="Target diperbarui dan stok disesuaikan berdasarkan selisih.";}else await submitOperation("production",payload,"prodMsg");editingTargetId=null;$("prodSubmit").textContent="Tambah target outlet";pvars.forEach(k=>{const n=plabel[k];$(k).value=0;$("packCustom"+n).checked=false;$("packFields"+n).classList.add("hidden");$("packBox3"+n).value=0;$("packBox5"+n).value=0;});$("location").value="";$("requestNote").value="";$("prodNote").value="";$("targetSource").value="";productionPreview();await renderAll();}catch(e){$("prodMsg").textContent=e.message;}}
+async function production(){try{const vals=pvars.map(k=>Number($(k).value));if(vals.some(v=>!Number.isSafeInteger(v)||v<0)||vals.reduce((a,b)=>a+b,0)<=0)throw Error("Isi setidaknya satu jumlah loyang yang valid.");if(!$("location").value)throw Error("Pilih outlet terlebih dahulu.");const packagingByVariant=packData();for(const k of pvars){const p=packagingByVariant[k];if(p.enabled&&!packagingIsBalanced(vals[pvars.indexOf(k)],p.box5,p.box3))throw Error("Kemasan "+plabel[k]+" harus berjumlah tepat "+(vals[pvars.indexOf(k)]*16)+" potong roti. Periksa kembali Box isi 5 dan Box isi 3.");}const payload={date:$("prodDate").value,location:$("location").value,ori:vals[0],beef:vals[1],spicy:vals[2],cheese:vals[3],packagingByVariant,requestNote:$("requestNote").value.trim(),note:$("prodNote").value};if(editingTargetId){if(!navigator.onLine)throw Error("Edit target lama membutuhkan koneksi internet.");const d=await api("/transactions/"+encodeURIComponent(editingTargetId),{method:"PUT",body:JSON.stringify(payload)});state=d.state;await kvSet("state",state);$("prodMsg").textContent="Target diperbarui dan stok disesuaikan berdasarkan selisih.";}else await submitOperation("production",payload,"prodMsg");editingTargetId=null;$("prodSubmit").textContent="Tambah target outlet";pvars.forEach(k=>{const n=plabel[k];$(k).value=0;$("packCustom"+n).checked=false;$("packFields"+n).classList.add("hidden");$("packBox3"+n).value=0;$("packBox5"+n).value=0;});$("location").value="";$("requestNote").value="";$("prodNote").value="";$("targetSource").value="";productionPreview();await renderAll();}catch(e){$("prodMsg").textContent=e.message;}}
 async function manualStockOut(){try{const quantity=Number($("outQuantity").value);const reason=$("outReason").value.trim();if(!Number.isSafeInteger(quantity)||quantity<=0)throw Error("Jumlah pengurangan harus bilangan bulat lebih dari nol.");if(!reason)throw Error("Alasan pengurangan wajib diisi.");if(!confirm("Kurangi stok "+quantity+" pcs? Pastikan barang dan alasan sudah benar."))return;await submitOperation("stock-out",{item:$("outItem").value,quantity,note:reason,reason,date:new Date().toISOString().slice(0,10)},"outMsg");$("outQuantity").value="";$("outReason").value="";}catch(e){$("outMsg").textContent=e.message;}}
 function renderDailyTargets(){
 const box=$("targetDailyReport");if(!box||!state)return;
@@ -421,8 +423,8 @@ g.Ori+=Number(l.ori||0);g.Beef+=Number(l.beef||0);g.Spicy+=Number(l.spicy||0);g.
 g.total+=Number(l.ori||0)+Number(l.beef||0)+Number(l.spicy||0)+Number(l.cheese||0);
 const packs=l.packagingByVariant||{};
 ["ori","beef","spicy","cheese"].forEach(key=>{
-const p=packs[key];if(!p?.enabled)return;
-const target=g.packaging[key];target.requested=true;
+const p=packs[key];if(!p)return;
+const target=g.packaging[key];target.requested=target.requested||!!p.enabled;
 target.box5+=Number(p.box5||0);target.box3+=Number(p.box3||0);
 });
 });
@@ -446,9 +448,9 @@ const name=document.createElement("span");name.textContent=label;
 const qty=document.createElement("strong");qty.textContent=count.toLocaleString("id-ID")+" Loyang";
 line.append(name,qty);card.appendChild(line);
 const pack=variants.packaging[key];
-if(pack.requested){
+if(pack.box5||pack.box3){
 const detail=document.createElement("small");detail.className="muted outlet-target-packaging";
-detail.textContent=pack.box5.toLocaleString("id-ID")+" box isi 5 · "+pack.box3.toLocaleString("id-ID")+" box isi 3";
+detail.textContent=(pack.requested?"Request khusus · ":"")+pack.box5.toLocaleString("id-ID")+" box isi 5 · "+pack.box3.toLocaleString("id-ID")+" box isi 3";
 detail.style.display="block";detail.style.margin="0 0 8px 0";
 card.appendChild(detail);
 }
