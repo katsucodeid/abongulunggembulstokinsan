@@ -64,3 +64,18 @@ test("rejects text without a recognized target date or outlet", () => {
   assert.throws(() => parse("Grand Wisata\n2 loyang ori"), /Tanggal tidak ditemukan/);
   assert.throws(() => parse("Target 28 November 2026\n2 loyang ori"), /Bagian outlet tidak ditemukan/);
 });
+
+
+test("uses general packaging conversion while preserving 16 pieces per tray", () => {
+  const one = parse("Target 18 November 2026\\n\\nGrand Wisata\\n1 loyang ori");
+  assert.deepEqual(JSON.parse(JSON.stringify(one.outlets[0].packagingByVariant.ori)), { enabled: false, box5: 2, box3: 2 });
+  const three = parse("Target 18 November 2026\\n\\nGrand Wisata\\n3 loyang ori");
+  assert.deepEqual(JSON.parse(JSON.stringify(three.outlets[0].packagingByVariant.ori)), { enabled: false, box5: 9, box3: 1 });
+});
+test("accepts balanced custom exchanges and rejects lost or extra pieces", () => {
+  const normal = parse("Target 18 November 2026\\n\\nGrand Wisata\\n3 loyang ori (9 isi 5, 1 isi 3)");
+  assert.deepEqual(JSON.parse(JSON.stringify(normal.outlets[0].packagingByVariant.ori)), { enabled: true, box5: 9, box3: 1 });
+  const exchangedBack = parse("Target 18 November 2026\\n\\nGrand Wisata\\n3 loyang ori (6 isi 5, 6 isi 3)");
+  assert.deepEqual(JSON.parse(JSON.stringify(exchangedBack.outlets[0].packagingByVariant.ori)), { enabled: true, box5: 6, box3: 6 });
+  assert.throws(() => parse("Target 18 November 2026\\n\\nGrand Wisata\\n3 loyang ori (9 isi 5)"), /tidak sesuai/);
+});
