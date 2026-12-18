@@ -8,6 +8,8 @@ function parseDate(text){
  const d=Number(m[1]),y=Number(m[3]);if(d<1||d>31)return null;
  return y+"-"+String(month).padStart(2,"0")+"-"+String(d).padStart(2,"0");
 }
+function defaultPackaging(trays){const base=Math.max(0,Math.floor(Number(trays)||0))*2,exchanges=Math.floor(base/5);return {box5:base+exchanges*3,box3:base-exchanges*5};}
+function packagingIsBalanced(trays,box5,box3){return Number.isSafeInteger(trays)&&trays>=0&&Number.isSafeInteger(box5)&&box5>=0&&Number.isSafeInteger(box3)&&box3>=0&&box5*5+box3*3===trays*16;}
 function parse(text){
  const raw=String(text||"").replace(/\r/g,""),lines=raw.split("\n");
  const date=parseDate(raw);if(!date)throw new Error("Tanggal tidak ditemukan. Gunakan format: Target 28 November 2026.");
@@ -43,6 +45,7 @@ function parse(text){
   seen.add(outlet.location);
   outlet.total=["ori","beef","spicy","cheese"].reduce((s,k)=>s+outlet[k],0);
   if(!outlet.total)throw new Error("Target "+outlet.location+" tidak memiliki jumlah loyang.");
+  for(const key of ["ori","beef","spicy","cheese"]){const qty=outlet[key]||0;if(!qty)continue;const custom=outlet.packagingByVariant[key],normal=defaultPackaging(qty);if(!custom)outlet.packagingByVariant[key]={enabled:false,box5:normal.box5,box3:normal.box3};else if(!packagingIsBalanced(qty,custom.box5,custom.box3))throw new Error("Request kemasan "+key+" di "+outlet.location+" tidak sesuai dengan "+(qty*16)+" potong roti.");}
   outlet.note=[...outlet.notes,...globalNotes].filter(Boolean).join("\n");
  }
  return {date,outlets,total:outlets.reduce((s,o)=>s+o.total,0),globalNotes};
