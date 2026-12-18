@@ -415,28 +415,51 @@ renderTargetSource();
 const groups=new Map();
 rows.forEach(x=>{
 const name=x.location||"Outlet tidak diketahui";
-if(!groups.has(name))groups.set(name,{Ori:0,Beef:0,Spicy:0,Cheese:0,total:0});
+if(!groups.has(name))groups.set(name,{Ori:0,Beef:0,Spicy:0,Cheese:0,total:0,packaging:{ori:{box5:0,box3:0,requested:false},beef:{box5:0,box3:0,requested:false},spicy:{box5:0,box3:0,requested:false},cheese:{box5:0,box3:0,requested:false}}});
 const g=groups.get(name),l=x.lines||{};
 g.Ori+=Number(l.ori||0);g.Beef+=Number(l.beef||0);g.Spicy+=Number(l.spicy||0);g.Cheese+=Number(l.cheese||0);
 g.total+=Number(l.ori||0)+Number(l.beef||0)+Number(l.spicy||0)+Number(l.cheese||0);
+const packs=l.packagingByVariant||{};
+["ori","beef","spicy","cheese"].forEach(key=>{
+const p=packs[key];if(!p?.enabled)return;
+const target=g.packaging[key];target.requested=true;
+target.box5+=Number(p.box5||0);target.box3+=Number(p.box3||0);
+});
 });
 box.innerHTML="";
 const heading=document.createElement("b");heading.textContent="Rekap target · "+(date||"-");box.appendChild(heading);
-if(!groups.size){const p=document.createElement("p");p.className="muted";p.textContent="Belum ada target untuk tanggal ini.";box.appendChild(p);return;}
+let allOutletsTotal=0;
+if(!groups.size){
+const p=document.createElement("p");p.className="muted";p.textContent="Belum ada target untuk tanggal ini.";box.appendChild(p);
+}else{
 groups.forEach((variants,outlet)=>{
+allOutletsTotal+=variants.total;
 const card=document.createElement("section");card.className="outlet-target-card";
 const top=document.createElement("div");top.className="outlet-target-heading";
 const h=document.createElement("h3");h.textContent=outlet;
 const total=document.createElement("strong");total.textContent="Total "+variants.total.toLocaleString("id-ID")+" Loyang";
 top.append(h,total);card.appendChild(top);
-Object.entries(variants).filter(([name,count])=>name!=="total"&&count>0).forEach(([variant,count])=>{
+Object.entries({Ori:"ori",Beef:"beef",Spicy:"spicy",Cheese:"cheese"}).forEach(([label,key])=>{
+const count=variants[label];if(!count)return;
 const line=document.createElement("div");line.className="outlet-target-line";
-const name=document.createElement("span");name.textContent=variant;
+const name=document.createElement("span");name.textContent=label;
 const qty=document.createElement("strong");qty.textContent=count.toLocaleString("id-ID")+" Loyang";
 line.append(name,qty);card.appendChild(line);
+const pack=variants.packaging[key];
+if(pack.requested){
+const detail=document.createElement("small");detail.className="muted outlet-target-packaging";
+detail.textContent=pack.box5.toLocaleString("id-ID")+" box isi 5 · "+pack.box3.toLocaleString("id-ID")+" box isi 3";
+detail.style.display="block";detail.style.margin="0 0 8px 0";
+card.appendChild(detail);
+}
 });
 box.appendChild(card);
 });
+}
+const totalCard=document.createElement("section");totalCard.className="outlet-target-total";
+const totalLabel=document.createElement("span");totalLabel.textContent="TOTAL SELURUH OUTLET";
+const totalValue=document.createElement("strong");totalValue.textContent=allOutletsTotal.toLocaleString("id-ID")+" Loyang";
+totalCard.append(totalLabel,totalValue);box.appendChild(totalCard);
 }
 async function checkForUpdates(){if(!token||!navigator.onLine)return;try{const d=await api("/update/check");if(d.available){window.insanLatestCommit=d.latest;window.insanUpdateAvailable=(cachedUser?.role||state?.user?.role)==="admin";$("updateNotice").classList.remove("hidden");$("updateTitle").textContent="Pembaruan INSAN tersedia";const admin=(cachedUser?.role||state?.user?.role)==="admin";$("updateMessage").textContent=d.message+(admin?" · Tekan tombol untuk memperbarui.":" · Hubungi admin untuk memasang pembaruan.");$("updateButton").hidden=!admin;window.insanUpdateAvailable=admin;}else{$("updateNotice").classList.add("hidden");window.insanUpdateAvailable=false;window.insanLatestCommit=null;}}catch(e){/* update check is optional while offline */}}
 async function applyUpdate(commitSha=window.insanLatestCommit){if(!window.insanUpdateAvailable||!commitSha)return;if((await queueAll()).length){alert("Sinkronkan transaksi yang masih tertunda sebelum memperbarui aplikasi.");return;}if(!confirm("Terapkan commit "+commitSha.slice(0,7)+" dari GitHub? Server akan dimulai ulang otomatis. Data stok dan riwayat tetap disimpan."))return;try{$("updateButton").disabled=true;$("updateButton").textContent="Memperbarui…";const d=await api("/update/apply",{method:"POST",body:JSON.stringify({commitSha})});$("updateMessage").textContent=d.message+" Halaman akan tersambung kembali setelah server aktif.";$("updateButton").textContent="Menunggu server…";setTimeout(()=>{let attempts=0;const watcher=setInterval(async()=>{attempts++;try{const status=await api("/update/check");if(status.current===commitSha){clearInterval(watcher);location.reload();}}catch(e){}if(attempts>=120){clearInterval(watcher);$("updateButton").disabled=false;$("updateButton").textContent="Periksa dan coba lagi";$("updateMessage").textContent="Server belum mengonfirmasi commit baru. Periksa log pembaruan di Termux sebelum mencoba lagi."; }},3000);},5000);}catch(e){$("updateButton").disabled=false;$("updateButton").textContent="Update Sekarang";alert("Pembaruan gagal dimulai: "+e.message);}}
