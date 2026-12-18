@@ -377,7 +377,7 @@ async function importParsedTargetText(){
    packagingByVariant[key]={enabled:!!custom?.enabled,box3,box5};
    aggregate.box3+=box3;aggregate.box5outer+=box5;aggregate.box5inner+=box5;aggregate.paper+=box5;
   }
-  return {date:parsed.date,location:o.location,ori:o.ori,beef:o.beef,spicy:o.spicy,cheese:o.cheese,packagingByVariant,requestNote:Object.entries(o.packagingByVariant).map(([k,p])=>k+" khusus: "+p.box5+" isi 5, "+p.box3+" isi 3").join("; "),note:o.note};
+  return {date:parsed.date,location:o.location,ori:o.ori,beef:o.beef,spicy:o.spicy,cheese:o.cheese,packagingByVariant,requestNote:Object.entries(o.packagingByVariant).filter(([k,p])=>p.enabled).map(([k,p])=>k+" khusus: "+p.box5+" isi 5, "+p.box3+" isi 3").join("; "),note:o.note};
  });
  for(const [key,used] of Object.entries(aggregate)){
   if(!Number.isSafeInteger(used)||used<0)throw Error("Jumlah kemasan terlalu besar.");
