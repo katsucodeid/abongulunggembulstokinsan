@@ -97,30 +97,27 @@ function renderAnalyticsHeader(){
  main.append(pulse,label,total,summary);const detail=document.createElement("div");detail.className="header-analytics-detail";
  detail.textContent=breakdown+(outlets?" · Outlet: "+outlets:"");el.append(main,detail);
 }
+function capacityFromPackagingStock(available){const upper=Math.max(0,Math.floor(Math.min(available.box5outer,available.box5inner,available.paper)/2));let low=0,high=upper;while(low<high){const mid=Math.ceil((low+high)/2),p=defaultPackaging(mid),ok=p.box3<=available.box3&&p.box5<=available.box5outer&&p.box5<=available.box5inner&&p.box5<=available.paper;if(ok)low=mid;else high=mid-1;}return low;}
 function updateStockProductionEstimate(){
  const input=$("stockProductionLoyang"),panel=$("stockProductionEstimate");if(!input||!panel||!state?.stock)return;
- const count=Math.max(0,Math.floor(Number(input.value)||0)),used=count*2,items=[["box3","Box isi 3"],["box5outer","Box isi 5 luar"],["box5inner","Box isi 5 dalam"],["paper","Kertas minyak"]],defs=state.itemDefs||{};
- const lines=items.map(([key,label])=>{const current=Number(state.stock[key]||0),minimum=Number(defs[key]?.min??500),remaining=current-used;return label+": "+used.toLocaleString("id-ID")+" pcs terpakai · sisa "+remaining.toLocaleString("id-ID")+" pcs"+(remaining<=minimum?" ⚠ minimum tercapai":"");});
- const capacity=Math.min(...items.map(([key])=>Math.max(0,Math.floor((Number(state.stock[key]||0)-Number(defs[key]?.min??500))/2))));
- panel.textContent=count?("Estimasi "+count.toLocaleString("id-ID")+" loyang · "+lines.join(" | ")+". Kapasitas produksi tambahan sebelum menyentuh batas minimum: "+capacity.toLocaleString("id-ID")+" loyang."):"Masukkan jumlah loyang untuk menghitung pemakaian 2 pcs per loyang dari setiap bahan.";
+ const count=Math.max(0,Math.floor(Number(input.value)||0)),pack=defaultPackaging(count),usedBy={box3:pack.box3,box5outer:pack.box5,box5inner:pack.box5,paper:pack.box5},items=[["box3","Box isi 3"],["box5outer","Box isi 5 luar"],["box5inner","Box isi 5 dalam"],["paper","Kertas minyak"]],defs=state.itemDefs||{};
+ const lines=items.map(([key,label])=>{const used=usedBy[key],current=Number(state.stock[key]||0),minimum=Number(defs[key]?.min??500),remaining=current-used;return label+": "+used.toLocaleString("id-ID")+" pcs terpakai · sisa "+remaining.toLocaleString("id-ID")+" pcs"+(remaining<=minimum?" ⚠ minimum tercapai":"");});
+ const available=Object.fromEntries(items.map(([key])=>[key,Math.max(0,Number(state.stock[key]||0)-Number(defs[key]?.min??500))])),capacity=capacityFromPackagingStock(available);
+ panel.textContent=count?("Estimasi "+count.toLocaleString("id-ID")+" loyang · "+(count*16).toLocaleString("id-ID")+" potong roti · "+lines.join(" | ")+". Kapasitas produksi tambahan sebelum menyentuh batas minimum: "+capacity.toLocaleString("id-ID")+" loyang."):"Masukkan jumlah loyang untuk menghitung kemasan berdasarkan 16 potong roti per loyang.";
 }
 function renderProductionCapacity(){
  const panel=$("productionCapacity");if(!panel||!state?.stock)return;
- const items=["box3","box5outer","box5inner","paper"];
- const defs=state.itemDefs||{};
+ const items=["box3","box5outer","box5inner","paper"],defs=state.itemDefs||{};
  const rows=items.map(key=>({key,label:defs[key]?.label||key,stock:Number(state.stock[key])}));
- if(rows.some(row=>!Number.isSafeInteger(row.stock)||row.stock<0)){
-  panel.textContent="Estimasi belum tersedia karena data stok kemasan belum lengkap.";return;
- }
- const capacities=rows.map(row=>({...row,capacity:Math.floor(row.stock/2)}));
- const capacity=Math.min(...capacities.map(row=>row.capacity));
- const limits=capacities.filter(row=>row.capacity===capacity);
+ if(rows.some(row=>!Number.isSafeInteger(row.stock)||row.stock<0)){panel.textContent="Estimasi belum tersedia karena data stok kemasan belum lengkap.";return;}
+ const available=Object.fromEntries(rows.map(row=>[row.key,row.stock])),capacity=capacityFromPackagingStock(available),next=defaultPackaging(capacity+1);
+ const needs={box3:next.box3,box5outer:next.box5,box5inner:next.box5,paper:next.box5},limits=rows.filter(row=>row.stock<needs[row.key]);
  panel.replaceChildren();
- const title=document.createElement("strong");title.textContent="Estimasi kapasitas produksi normal";
+ const title=document.createElement("strong");title.textContent="Estimasi kapasitas produksi umum";
  const value=document.createElement("div");value.className="qty";value.textContent=capacity.toLocaleString("id-ID")+" loyang";
  const detail=document.createElement("p");detail.className="muted";
- detail.textContent="Pembatas: "+limits.map(row=>row.label).join(", ")+" ("+limits.map(row=>row.stock.toLocaleString("id-ID")+" pcs").join(" / ")+").";
- const note=document.createElement("p");note.className="muted";note.textContent="Simulasi memakai pola normal 2 pcs untuk setiap jenis kemasan per loyang. Mika tidak dihitung; kemasan khusus dapat mengubah hasil.";
+ detail.textContent="Pembatas: "+(limits.length?limits.map(row=>row.label).join(", "):"stok kemasan tersedia")+" · perhitungan mengikuti konversi 16 potong per loyang.";
+ const note=document.createElement("p");note.className="muted";note.textContent="Pola umum mengoptimalkan box isi 5 dengan pertukaran 5 box isi 3 ↔ 3 box isi 5. Mika tidak dihitung; kemasan khusus dapat mengubah pemakaian.";
  panel.append(title,value,detail,note);
 }
 function toggleMenu(){const nav=$("mainNav"),backdrop=$("navBackdrop"),btn=$("menuToggle");if(!nav||!backdrop||!btn)return;const open=!nav.classList.contains("open");nav.classList.toggle("open",open);backdrop.classList.toggle("visible",open);btn.setAttribute("aria-expanded",String(open));btn.setAttribute("aria-label",open?"Tutup navigasi":"Buka navigasi");document.body.classList.toggle("nav-open",open);}
