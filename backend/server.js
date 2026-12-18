@@ -132,6 +132,8 @@ function int(value, label) {
   if (!Number.isSafeInteger(value) || value < 0) throw new Error(label + " harus bilangan bulat nol atau lebih.");
   return value;
 }
+function defaultPackaging(trays) { const base = Math.max(0, trays) * 2; const exchanges = Math.floor(base / 5); return { box5: base + exchanges * 3, box3: base - exchanges * 5 }; }
+function packagingIsBalanced(trays, box5, box3) { return Number.isSafeInteger(box5) && box5 >= 0 && Number.isSafeInteger(box3) && box3 >= 0 && box5 * 5 + box3 * 3 === trays * 16; }
 function operationChanges(op) {
   const p = op.payload || {};
   if (op.type === "stock-out") {
@@ -164,14 +166,16 @@ function operationChanges(op) {
     if (!p.packagingByVariant && p.custom?.enabled) {
       const box3 = int(p.custom.box3 ?? 0, "Box isi 3 khusus");
       const box5 = int(p.custom.box5 ?? 0, "Box isi 5 khusus");
+      if (!packagingIsBalanced(total, box5, box3)) throw new Error("Kemasan khusus harus memuat tepat " + (total * 16) + " potong roti.");
       changes.box3 = -box3; changes.box5outer = -box5; changes.box5inner = -box5; changes.paper = -box5;
       for (const [variant, quantity] of Object.entries(quantities)) packaging[variant] = { enabled: false, box3: quantity * 2, box5: quantity * 2 };
     } else {
       for (const [variant, quantity] of Object.entries(quantities)) {
         const custom = p.packagingByVariant?.[variant];
-        const box3 = custom?.enabled ? int(custom.box3 ?? 0, "Box isi 3 " + variant) : quantity * 2;
-        const box5 = custom?.enabled ? int(custom.box5 ?? 0, "Box isi 5 " + variant) : quantity * 2;
-        if (!Number.isSafeInteger(box3) || !Number.isSafeInteger(box5)) throw new Error("Jumlah kemasan terlalu besar.");
+        const normal = defaultPackaging(quantity);
+        const box3 = custom?.enabled ? int(custom.box3 ?? 0, "Box isi 3 " + variant) : normal.box3;
+        const box5 = custom?.enabled ? int(custom.box5 ?? 0, "Box isi 5 " + variant) : normal.box5;
+        if (!packagingIsBalanced(quantity, box5, box3)) throw new Error("Kemasan " + variant + " harus memuat tepat " + (quantity * 16) + " potong roti. Periksa jumlah Box isi 5 dan Box isi 3.");
         packaging[variant] = { enabled: !!custom?.enabled, box3, box5 };
         changes.box3 -= box3; changes.box5outer -= box5; changes.box5inner -= box5; changes.paper -= box5;
       }
