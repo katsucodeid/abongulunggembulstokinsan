@@ -407,6 +407,19 @@ function loadTargetForRequest(){const id=$("targetSource").value,tx=(state?.hist
 async function production(){try{const vals=pvars.map(k=>Number($(k).value));if(vals.some(v=>!Number.isSafeInteger(v)||v<0)||vals.reduce((a,b)=>a+b,0)<=0)throw Error("Isi setidaknya satu jumlah loyang yang valid.");if(!$("location").value)throw Error("Pilih outlet terlebih dahulu.");const packagingByVariant=packData();for(const k of pvars){const p=packagingByVariant[k];if(p.enabled&&!packagingIsBalanced(vals[pvars.indexOf(k)],p.box5,p.box3))throw Error("Kemasan "+plabel[k]+" harus berjumlah tepat "+(vals[pvars.indexOf(k)]*16)+" potong roti. Periksa kembali Box isi 5 dan Box isi 3.");}const payload={date:$("prodDate").value,location:$("location").value,ori:vals[0],beef:vals[1],spicy:vals[2],cheese:vals[3],packagingByVariant,requestNote:$("requestNote").value.trim(),note:$("prodNote").value};if(editingTargetId){if(!navigator.onLine)throw Error("Edit target lama membutuhkan koneksi internet.");const d=await api("/transactions/"+encodeURIComponent(editingTargetId),{method:"PUT",body:JSON.stringify(payload)});state=d.state;await kvSet("state",state);$("prodMsg").textContent="Target diperbarui dan stok disesuaikan berdasarkan selisih.";}else await submitOperation("production",payload,"prodMsg");editingTargetId=null;$("prodSubmit").textContent="Tambah target outlet";pvars.forEach(k=>{const n=plabel[k];$(k).value=0;$("packCustom"+n).checked=false;$("packFields"+n).classList.add("hidden");$("packBox3"+n).value=0;$("packBox5"+n).value=0;});$("location").value="";$("requestNote").value="";$("prodNote").value="";$("targetSource").value="";productionPreview();await renderAll();}catch(e){$("prodMsg").textContent=e.message;}}
 async function manualStockOut(){try{const quantity=Number($("outQuantity").value);const reason=$("outReason").value.trim();if(!Number.isSafeInteger(quantity)||quantity<=0)throw Error("Jumlah pengurangan harus bilangan bulat lebih dari nol.");if(!reason)throw Error("Alasan pengurangan wajib diisi.");if(!confirm("Kurangi stok "+quantity+" pcs? Pastikan barang dan alasan sudah benar."))return;await submitOperation("stock-out",{item:$("outItem").value,quantity,note:reason,reason,date:new Date().toISOString().slice(0,10)},"outMsg");$("outQuantity").value="";$("outReason").value="";}catch(e){$("outMsg").textContent=e.message;}}
 function renderDailyTargets(){
+async function printTargetOutlet(outlet,date){
+ try{
+  if(!token)throw new Error("Login diperlukan untuk mencetak target.");
+  const result=await api("/print/jobs",{method:"POST",body:JSON.stringify({date,location:outlet})});
+  const responseUrl=window.location.origin+result.path;
+  const link=document.createElement("a");
+  link.href="my.bluetoothprint.scheme://"+responseUrl;
+  link.rel="noopener";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+ }catch(error){alert("Gagal menyiapkan struk: "+error.message);}
+}
 const box=$("targetDailyReport");if(!box||!state)return;
 const date=$("prodDate").value;
 const rows=(state.history||[]).filter(x=>x.type==="production"&&x.date===date).slice().sort((x,y)=>String(x.createdAt||"").localeCompare(String(y.createdAt||"")));
@@ -438,6 +451,7 @@ const top=document.createElement("div");top.className="outlet-target-heading";
 const h=document.createElement("h3");h.textContent=outlet;
 const total=document.createElement("strong");total.textContent="Total "+variants.total.toLocaleString("id-ID")+" Loyang";
 top.append(h,total);card.appendChild(top);
+const printButton=document.createElement("button");printButton.type="button";printButton.className="secondary";printButton.textContent="🖨 Cetak struk";printButton.style.margin="8px 0 12px";printButton.addEventListener("click",()=>printTargetOutlet(outlet,date));card.appendChild(printButton);
 Object.entries({Ori:"ori",Beef:"beef",Spicy:"spicy",Cheese:"cheese"}).forEach(([label,key])=>{
 const count=variants[label];if(!count)return;
 const line=document.createElement("div");line.className="outlet-target-line";
