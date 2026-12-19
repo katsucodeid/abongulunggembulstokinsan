@@ -234,24 +234,33 @@ app.post("/api/print/jobs", auth, (req, res) => {
   const entries = [
     thermalText("ABON GULUNG GEMBUL", { bold: 1, align: 1, format: 1 }),
     thermalText("TARGET PRODUKSI", { bold: 1, align: 1, format: 1 }),
+    thermalText("================================", { bold: 1 }),
     thermalText(" "),
-    thermalText("OUTLET: " + location, { bold: 1 }),
-    thermalText("TANGGAL: " + date, { bold: 1 }),
+    thermalText("OUTLET  : " + location, { bold: 1 }),
+    thermalText("TANGGAL : " + date, { bold: 1 }),
     thermalText(" "),
     thermalText("--------------------------------"),
+    thermalText("RINCIAN PRODUKSI", { bold: 1, align: 1 }),
+    thermalText("--------------------------------"),
+    thermalText(" "),
   ];
+  // Only print variants that are actually present in this outlet's target.
   for (const [key, label] of [["ori", "ORI"], ["beef", "BEEF"], ["cheese", "CHEESE"], ["spicy", "SPICY"]]) {
+    if (totals[key] <= 0) continue;
     entries.push(
-      thermalText(label, { bold: 1, format: 1 }),
-      thermalText("LOYANG = " + totals[key]),
-      thermalText("5 = " + packaging[key].box5),
-      thermalText("3 = " + packaging[key].box3),
+      thermalText("[" + label + "]", { bold: 1, format: 1 }),
+      thermalText("Jumlah loyang : " + totals[key]),
+      thermalText("Box isi 5     : " + packaging[key].box5),
+      thermalText("Box isi 3     : " + packaging[key].box3),
       thermalText(" ")
     );
   }
   entries.push(
-    thermalText("--------------------------------"),
-    thermalText("TOTAL LOYANG = " + trays, { bold: 1, format: 1 }),
+    thermalText("================================", { bold: 1 }),
+    thermalText("TOTAL LOYANG", { bold: 1, align: 1 }),
+    thermalText(String(trays), { bold: 1, align: 1, format: 1 }),
+    thermalText(" "),
+    thermalText("Terima kasih", { align: 1 }),
     thermalText(" "),
     thermalText(" "),
     thermalText(" ")
