@@ -47,6 +47,10 @@ Saldo di atas masih merupakan saldo global, bukan saldo terpisah per outlet. Dat
 ## Konfigurasi rahasia
 Lihat [Panduan environment Supabase](SUPABASE_ENV_SETUP.md). File `.env.example` hanya berisi URL proyek dan placeholder. Jangan pernah commit service-role key asli.
 
+## Audit sinkronisasi terbaru
+
+Lihat [Audit kesiapan sinkronisasi online/offline](SYNC_READINESS_AUDIT.md) untuk temuan kode aktual, batas autentikasi, dan urutan implementasi aman per 19 Desember 2026. Sinkronisasi cloud belum aktif; backend lokal dan data legacy tetap dipertahankan.
+
 ## Status implementasi
 - [x] Proyek Supabase dibuat dan aktif.
 - [x] Schema inti diterapkan.
