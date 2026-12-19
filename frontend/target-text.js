@@ -31,9 +31,17 @@ function parse(text){
   const item=line.match(/^(\d+)\s+loyang\s+(ori|original|beef|spicy|cheese)\b(.*)$/i);
   if(item&&current){
    const qty=Number(item[1]),variant=VARIANTS[item[2].toLowerCase()];
+   const previousQty=current[variant]||0;
+   const previousPack=current.packagingByVariant[variant]||{...defaultPackaging(previousQty),enabled:false};
+   const detail=item[3]||"",five=detail.match(/(\\d+)\\s*(?:box\\s*)?isi\\s*5/i),three=detail.match(/(\\d+)\\s*(?:box\\s*)?isi\\s*3/i);
+   const hasCustomPackaging=!!(five||three);
+   const linePack=hasCustomPackaging?{box5:five?Number(five[1]):0,box3:three?Number(three[1]):0}:defaultPackaging(qty);
    current[variant]+=qty;
-   const detail=item[3]||"",five=detail.match(/(\d+)\s*(?:box\s*)?isi\s*5/i),three=detail.match(/(\d+)\s*(?:box\s*)?isi\s*3/i);
-   if(five||three)current.packagingByVariant[variant]={enabled:true,box5:five?Number(five[1]):0,box3:three?Number(three[1]):0};
+   current.packagingByVariant[variant]={
+    enabled:previousPack.enabled||hasCustomPackaging,
+    box5:previousPack.box5+linePack.box5,
+    box3:previousPack.box3+linePack.box3
+   };
    continue;
   }
   if(current)current.notes.push(line);else globalNotes.push(line);
