@@ -132,7 +132,7 @@ function int(value, label) {
   if (!Number.isSafeInteger(value) || value < 0) throw new Error(label + " harus bilangan bulat nol atau lebih.");
   return value;
 }
-function defaultPackaging(trays) { const base = Math.max(0, trays) * 2; const exchanges = Math.floor(base / 5); return { box5: base + exchanges * 3, box3: base - exchanges * 5 }; }
+function defaultPackaging(trays) { const count = Math.max(0, Math.floor(Number(trays) || 0)) * 2; return { box5: count, box3: count }; }
 function packagingIsBalanced(trays, box5, box3) { return Number.isSafeInteger(box5) && box5 >= 0 && Number.isSafeInteger(box3) && box3 >= 0 && box5 * 5 + box3 * 3 === trays * 16; }
 function operationChanges(op) {
   const p = op.payload || {};
