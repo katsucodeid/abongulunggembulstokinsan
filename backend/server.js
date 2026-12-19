@@ -206,6 +206,68 @@ async function applyOperation(op, username) {
   return { id: op.id, accepted: true };
 }
 
+// Temporary, unguessable print jobs for Thermer Browser / Website Print.
+const thermalPrintJobs = new Map();
+function thermalText(content,{bold=0,align=0,format=0}={}) {
+  return { type: 0, content: String(content), bold, align, format };
+}
+app.post("/api/print/jobs", auth, (req, res) => {
+  const date = String(req.body?.date || "");
+  const location = String(req.body?.location || "");
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !OUTLETS.includes(location)) {
+    return res.status(400).json({ error: "Tanggal atau outlet cetak tidak valid." });
+  }
+  const rows = db.transactions.filter(tx => tx.type === "production" && tx.date === date && tx.location === location);
+  if (!rows.length) return res.status(404).json({ error: "Tidak ada target produksi untuk outlet dan tanggal tersebut." });
+  const totals = { ori: 0, beef: 0, spicy: 0, cheese: 0, box5: 0, box3: 0 };
+  for (const tx of rows) {
+    const lines = tx.lines || {};
+    for (const key of ["ori", "beef", "spicy", "cheese"]) {
+      totals[key] += Math.max(0, Number(lines[key]) || 0);
+      const pack = lines.packagingByVariant?.[key] || {};
+      totals.box5 += Math.max(0, Number(pack.box5) || 0);
+      totals.box3 += Math.max(0, Number(pack.box3) || 0);
+    }
+  }
+  const trays = totals.ori + totals.beef + totals.spicy + totals.cheese;
+  const entries = [
+    thermalText("ABON GULUNG GEMBUL", { bold: 1, align: 1, format: 2 }),
+    thermalText("TARGET PRODUKSI", { bold: 1, align: 1, format: 1 }),
+    thermalText("--------------------------------"),
+    thermalText("Tanggal : " + date, { bold: 1 }),
+    thermalText("Outlet  : " + location, { bold: 1 }),
+    thermalText("--------------------------------")
+  ];
+  for (const [key, label] of [["ori","Ori"],["beef","Beef"],["spicy","Spicy"],["cheese","Cheese"]]) {
+    if (totals[key] > 0) entries.push(thermalText(label + " : " + totals[key] + " loyang"));
+  }
+  entries.push(
+    thermalText("--------------------------------"),
+    thermalText("Total loyang : " + trays, { bold: 1 }),
+    thermalText("Potong roti  : " + (trays * 16)),
+    thermalText("Box isi 5    : " + totals.box5),
+    thermalText("Box isi 3    : " + totals.box3),
+    thermalText("--------------------------------"),
+    thermalText("INSAN STOCK · KatsuCode ID", { bold: 1, align: 1 }),
+    thermalText(" ")
+  );
+  const id = require("crypto").randomUUID();
+  const now = Date.now();
+  for (const [key, job] of thermalPrintJobs) if (job.expiresAt <= now) thermalPrintJobs.delete(key);
+  while (thermalPrintJobs.size >= 100) thermalPrintJobs.delete(thermalPrintJobs.keys().next().value);
+  thermalPrintJobs.set(id, { entries, expiresAt: now + 5 * 60 * 1000 });
+  res.json({ path: "/api/print/response/" + id, expiresInSeconds: 300 });
+});
+app.get("/api/print/response/:id", (req, res) => {
+  const job = thermalPrintJobs.get(req.params.id);
+  if (!job || job.expiresAt <= Date.now()) {
+    thermalPrintJobs.delete(req.params.id);
+    return res.status(404).json({ error: "Struk tidak ditemukan atau tautan sudah kedaluwarsa." });
+  }
+  // Thermer expects a JSON object keyed by entry index (JSON_FORCE_OBJECT format).
+  res.set("Cache-Control", "no-store, private");
+  res.json(Object.fromEntries(job.entries.map((entry, index) => [String(index), entry])));
+});
 app.get("/api/health", (req, res) => res.json({ ok: true, service: "INSAN Stock Manager Local API", storage: "local-json", online: true }));
 app.post("/api/auth/login", loginThrottle, async (req, res) => {
   const { username, password } = req.body || {};
