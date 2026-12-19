@@ -214,7 +214,7 @@ function thermalText(content,{bold=0,align=0,format=0}={}) {
 app.post("/api/print/jobs", auth, (req, res) => {
   const date = String(req.body?.date || "");
   const location = String(req.body?.location || "");
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !OUTLETS.includes(location)) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !OUTLETS.includes(location)) {
     return res.status(400).json({ error: "Tanggal atau outlet cetak tidak valid." });
   }
   const rows = db.transactions.filter(tx => tx.type === "production" && tx.date === date && tx.location === location);
