@@ -219,36 +219,41 @@ app.post("/api/print/jobs", auth, (req, res) => {
   }
   const rows = db.transactions.filter(tx => tx.type === "production" && tx.date === date && tx.location === location);
   if (!rows.length) return res.status(404).json({ error: "Tidak ada target produksi untuk outlet dan tanggal tersebut." });
-  const totals = { ori: 0, beef: 0, spicy: 0, cheese: 0, box5: 0, box3: 0 };
+  const totals = { ori: 0, beef: 0, spicy: 0, cheese: 0 };
+  const packaging = Object.fromEntries(["ori", "beef", "cheese", "spicy"].map(key => [key, { box5: 0, box3: 0 }]));
   for (const tx of rows) {
     const lines = tx.lines || {};
     for (const key of ["ori", "beef", "spicy", "cheese"]) {
       totals[key] += Math.max(0, Number(lines[key]) || 0);
       const pack = lines.packagingByVariant?.[key] || {};
-      totals.box5 += Math.max(0, Number(pack.box5) || 0);
-      totals.box3 += Math.max(0, Number(pack.box3) || 0);
+      packaging[key].box5 += Math.max(0, Number(pack.box5) || 0);
+      packaging[key].box3 += Math.max(0, Number(pack.box3) || 0);
     }
   }
   const trays = totals.ori + totals.beef + totals.spicy + totals.cheese;
   const entries = [
-    thermalText("ABON GULUNG GEMBUL", { bold: 1, align: 1 }),
+    thermalText("ABON GULUNG GEMBUL", { bold: 1, align: 1, format: 1 }),
     thermalText("TARGET PRODUKSI", { bold: 1, align: 1, format: 1 }),
+    thermalText(" "),
+    thermalText("OUTLET: " + location, { bold: 1 }),
+    thermalText("TANGGAL: " + date, { bold: 1 }),
+    thermalText(" "),
     thermalText("--------------------------------"),
-    thermalText("Tanggal : " + date, { bold: 1 }),
-    thermalText("Outlet  : " + location, { bold: 1 }),
-    thermalText("--------------------------------")
   ];
-  for (const [key, label] of [["ori","Ori"],["beef","Beef"],["spicy","Spicy"],["cheese","Cheese"]]) {
-    if (totals[key] > 0) entries.push(thermalText(label + " : " + totals[key] + " loyang"));
+  for (const [key, label] of [["ori", "ORI"], ["beef", "BEEF"], ["cheese", "CHEESE"], ["spicy", "SPICY"]]) {
+    entries.push(
+      thermalText(label, { bold: 1, format: 1 }),
+      thermalText("LOYANG = " + totals[key]),
+      thermalText("5 = " + packaging[key].box5),
+      thermalText("3 = " + packaging[key].box3),
+      thermalText(" ")
+    );
   }
   entries.push(
     thermalText("--------------------------------"),
-    thermalText("Total loyang : " + trays, { bold: 1 }),
-    thermalText("Potong roti  : " + (trays * 16)),
-    thermalText("Box isi 5    : " + totals.box5),
-    thermalText("Box isi 3    : " + totals.box3),
-    thermalText("--------------------------------"),
-    thermalText("INSAN STOCK · KatsuCode ID", { bold: 1, align: 1 }),
+    thermalText("TOTAL LOYANG = " + trays, { bold: 1, format: 1 }),
+    thermalText(" "),
+    thermalText(" "),
     thermalText(" ")
   );
   const id = require("crypto").randomUUID();
