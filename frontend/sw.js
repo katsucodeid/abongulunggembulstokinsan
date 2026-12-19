@@ -1,4 +1,4 @@
-const CACHE = "gembul-stok-v52";
+const CACHE = "gembul-stok-v53";
 const CORE = ["./", "./index.html", "./app.js", "./target-text.js", "./config.js", "./manifest.json", "/img/BackgroundEraser_20261016_074306739.png"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE)).then(() => self.skipWaiting()));
