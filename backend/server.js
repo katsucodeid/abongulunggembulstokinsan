@@ -231,7 +231,7 @@ app.post("/api/print/jobs", auth, (req, res) => {
   }
   const trays = totals.ori + totals.beef + totals.spicy + totals.cheese;
   const entries = [
-    thermalText("ABON GULUNG GEMBUL", { bold: 1, align: 1, format: 2 }),
+    thermalText("ABON GULUNG GEMBUL", { bold: 1, align: 1 }),
     thermalText("TARGET PRODUKSI", { bold: 1, align: 1, format: 1 }),
     thermalText("--------------------------------"),
     thermalText("Tanggal : " + date, { bold: 1 }),
