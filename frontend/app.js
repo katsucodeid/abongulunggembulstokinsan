@@ -15,7 +15,7 @@ function setStatus(text,kind="muted"){$("connection").textContent=text;$("connec
 function applyTheme(theme){const light=theme==="light";const root=document.documentElement;root.classList.toggle("light",light);root.dataset.theme=light?"light":"dark";try{localStorage.setItem("insan_theme",light?"light":"dark");}catch{}const button=$("themeToggle");if(button){button.setAttribute("aria-pressed",String(light));button.textContent=light?"☀️ Tema Terang":"🌙 Tema Gelap";}const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute("content",light?"#fff7ec":"#000000");}
 function themeInit(){let saved="dark";try{saved=localStorage.getItem("insan_theme")||"dark";}catch{}applyTheme(saved);}
 function toggleTheme(){applyTheme(document.documentElement.classList.contains("light")?"dark":"light");}
-async function api(path,opts={}){const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),opts.timeoutMs||8000);try{const r=await fetch(API+"/api"+path,{...opts,signal:opts.signal||controller.signal,headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{}),...(opts.headers||{})}});let d={};try{d=await r.json();}catch{}if(!r.ok){const e=new Error(d.error||"Permintaan gagal");e.status=r.status;throw e;}return d;}finally{clearTimeout(timeout);}}
+async function api(path,opts={}){const controller=new AbortController();const timeoutMs=Number.isFinite(opts.timeoutMs)?opts.timeoutMs:30000;const timeout=setTimeout(()=>controller.abort(),timeoutMs);try{const r=await fetch(API+"/api"+path,{...opts,signal:controller.signal,headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{}),...(opts.headers||{})}});let d={};try{d=await r.json();}catch{}if(!r.ok){const e=new Error(d.error||"Permintaan gagal");e.status=r.status;throw e;}return d;}catch(error){if(error?.name==="AbortError")throw new Error("Server terlalu lama merespons (lebih dari "+Math.round(timeoutMs/1000)+" detik). Periksa koneksi dan status server Termux, lalu coba lagi.");throw error;}finally{clearTimeout(timeout);}}
 // Status koneksi diperbarui oleh pemeriksaan native Android tanpa mengubah data atau antrean transaksi.
 window.setNativeConnectionStatus=function(available){
  window.insanServerConnected=!!available;
@@ -476,7 +476,22 @@ totalCard.append(totalLabel,totalValue);box.appendChild(totalCard);
 }
 async function checkForUpdates(){if(!token||!navigator.onLine)return;try{const d=await api("/update/check");if(d.available){window.insanLatestCommit=d.latest;window.insanUpdateAvailable=(cachedUser?.role||state?.user?.role)==="admin";$("updateNotice").classList.remove("hidden");$("updateTitle").textContent="Pembaruan INSAN tersedia";const admin=(cachedUser?.role||state?.user?.role)==="admin";$("updateMessage").textContent=d.message+(admin?" · Tekan tombol untuk memperbarui.":" · Hubungi admin untuk memasang pembaruan.");$("updateButton").hidden=!admin;window.insanUpdateAvailable=admin;}else{$("updateNotice").classList.add("hidden");window.insanUpdateAvailable=false;window.insanLatestCommit=null;}}catch(e){/* update check is optional while offline */}}
 async function applyUpdate(commitSha=window.insanLatestCommit){if(!window.insanUpdateAvailable||!commitSha)return;if((await queueAll()).length){alert("Sinkronkan transaksi yang masih tertunda sebelum memperbarui aplikasi.");return;}if(!confirm("Terapkan commit "+commitSha.slice(0,7)+" dari GitHub? Server akan dimulai ulang otomatis. Data stok dan riwayat tetap disimpan."))return;try{$("updateButton").disabled=true;$("updateButton").textContent="Memperbarui…";const d=await api("/update/apply",{method:"POST",body:JSON.stringify({commitSha})});$("updateMessage").textContent=d.message+" Halaman akan tersambung kembali setelah server aktif.";$("updateButton").textContent="Menunggu server…";setTimeout(()=>{let attempts=0;const watcher=setInterval(async()=>{attempts++;try{const status=await api("/update/check");if(status.current===commitSha){clearInterval(watcher);location.reload();}}catch(e){}if(attempts>=120){clearInterval(watcher);$("updateButton").disabled=false;$("updateButton").textContent="Periksa dan coba lagi";$("updateMessage").textContent="Server belum mengonfirmasi commit baru. Periksa log pembaruan di Termux sebelum mencoba lagi."; }},3000);},5000);}catch(e){$("updateButton").disabled=false;$("updateButton").textContent="Update Sekarang";alert("Pembaruan gagal dimulai: "+e.message);}}
-async function syncQueue(){if(!navigator.onLine||!token)return;const queue=await queueAll();if(!queue.length)return;try{const d=await api("/sync",{method:"POST",body:JSON.stringify({operations:queue.slice(0,100)})});await queueRemove((d.accepted||[]).map(x=>x.id));if(!(d.rejected||[]).length){state=d.state;setStatus("Semua transaksi tersinkron","ok");$("syncErrors").textContent="";}else{setStatus(d.rejected.length+" transaksi tersimpan lokal tetapi perlu pemeriksaan server","low");$("syncErrors").textContent=d.rejected.map(x=>x.error).join(" · ");}await kvSet("state",state);await renderAll();}catch(e){setStatus("Sinkronisasi tertunda · data tetap tersimpan di perangkat","low");}}
+let syncInFlight=null;
+async function syncQueue(){
+ if(syncInFlight)return syncInFlight;
+ if(!navigator.onLine||!token)return;
+ syncInFlight=(async()=>{
+  const queue=await queueAll();if(!queue.length)return;
+  try{
+   const d=await api("/sync",{method:"POST",body:JSON.stringify({operations:queue.slice(0,100)}),timeoutMs:45000});
+   await queueRemove((d.accepted||[]).map(x=>x.id));
+   if(!(d.rejected||[]).length){state=d.state;setStatus("Semua transaksi tersinkron","ok");$("syncErrors").textContent="";}
+   else{setStatus(d.rejected.length+" transaksi tersimpan lokal tetapi perlu pemeriksaan server","low");$("syncErrors").textContent=d.rejected.map(x=>x.error).join(" · ");}
+   await kvSet("state",state);await renderAll();
+  }catch(e){setStatus("Sinkronisasi tertunda · data tetap tersimpan di perangkat","low");const msg=$("syncErrors");if(msg)msg.textContent=e.message||"Koneksi ke server terputus. Transaksi tetap berada di antrean perangkat.";}
+ })();
+ try{return await syncInFlight;}finally{syncInFlight=null;}
+}
 function buildDailyProductionReport(dateKey){
  if(!state||!dateKey)throw new Error("Data stok atau tanggal laporan belum tersedia.");
  const fmt=n=>Number(n||0).toLocaleString("id-ID");
